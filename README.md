@@ -26,7 +26,7 @@ with a phone to find a crashed or lost model.
 
 ## Installation
 
-1. Copy `SCRIPTS/TELEMETRY/pcode.lua` to the same folder on the radio's SD card.
+1. Copy `SCRIPTS/TELEMETRY/qr_gps.lua` to the same folder on the radio's SD card.
 2. **MDL → Telemetry → Discover new**, so the `GPS` sensor shows up.
 3. **MDL → Display**: pick a free screen, set the type to **Script** and choose `pcode`.
 4. On the main screen, press **TELE** to open it.
