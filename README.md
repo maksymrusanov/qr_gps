@@ -69,17 +69,3 @@ The settings are at the top of `pcode.lua`:
 
 [MIT](LICENSE)
 
----
-
-## По-русски
-
-Телеметрический скрипт EdgeTX для пультов с ч/б экраном 128×64 (RadioMaster
-Pocket и похожих). Показывает последнюю известную GPS-позицию модели в виде
-Plus Code и QR-кода. Отсканируйте QR телефоном, и Google Maps откроет точку,
-где лежит модель.
-
-**Установка:** скопируйте `SCRIPTS/TELEMETRY/pcode.lua` на SD-карту пульта.
-Затем в MDL → Telemetry нажмите *Discover new*, а в MDL → Display выберите
-тип экрана *Script* и скрипт `pcode`. Экран открывается кнопкой TELE.
-
-`DEMO = true` включает демо-координаты для фото. **Перед полётом верните `false`.**
