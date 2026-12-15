@@ -1,4 +1,4 @@
-# pcode — GPS Plus Code + QR for EdgeTX
+# qr_gps — GPS Plus Code + QR for EdgeTX
 
 EdgeTX telemetry script for radios with a 128×64 black-and-white screen
 (RadioMaster Pocket, Zorro, Boxer, TX12, ...). It shows the model's last known
