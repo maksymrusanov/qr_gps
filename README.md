@@ -19,12 +19,15 @@ supported. If you get it working on another radio, see [Contributing](#contribut
 
 ## Features
 
-- 11-character Plus Code (about 3×3 m) that matches Google's reference implementation
-- A QR code linking to `https://plus.codes/<code>`: scan it and the spot opens on a map
+- 11-digit Plus Code (about 3×3 m) that matches Google's reference implementation
+- A QR code linking to Google Maps (`https://maps.google.com/?q=<code>`): scan it and the spot opens on the map
 - Keeps showing the **last known position** after the GPS signal is lost
-- One file with no libraries: it includes its own small QR encoder (25×25, error correction level M)
+- One file with no libraries: it includes its own small QR encoder (29×29, error correction level M)
 - Small memory footprint, which matters on B&W radios
 - Works on EdgeTX 2.8 and newer, both before 2.11 (Lua 5.2) and from 2.11 on (Lua 5.3 with 32-bit numbers)
+
+On Android the link opens in the Google Maps app. On iPhone it opens in the
+Google Maps app if it's installed, otherwise in the browser.
 
 ## Requirements
 
@@ -51,7 +54,7 @@ The settings are at the top of `qr_gps.lua`:
 | `DEMO` | `false` | Set to `true` to show fixed demo coordinates instead of real GPS (for photos and screenshots). **Set it back to `false` before flying.** |
 | `DEMO_LAT`, `DEMO_LON` | Eiffel Tower | Demo coordinates |
 | `SENSOR` | `"GPS"` | Name of the telemetry sensor |
-| `URL` | `"HTTPS://PLUS.CODES/"` | Link prefix in the QR code. Keep it uppercase, or the link won't fit in the QR code. |
+| `URL` | `"https://maps.google.com/?q="` | Link prefix in the QR code. The `+` in the Plus Code is added as `%2B` automatically. Keep the link short: the QR code holds at most 42 bytes. |
 
 ## Screen messages
 
@@ -66,9 +69,10 @@ The settings are at the top of `qr_gps.lua`:
 - **Plus Code.** The coordinates are converted into whole cells of 1/40000° × 1/32000°
   and then written out as base-20 digits. All the math is done with integers, so the
   result stays exact even with the single-precision numbers used by EdgeTX 2.11 and newer.
-- **QR code.** The script builds a version 2-M QR code in alphanumeric mode with
+- **QR code.** The script builds a version 3-M QR code (29×29) in byte mode with
   Reed–Solomon error correction. It tries all 8 masks and keeps the one with the
   lowest penalty. The QR code is rebuilt only when the Plus Code changes.
+  Each module is drawn 2 px wide, so the code fills 58 px of the 64 px screen height.
 
 ## Contributing
 
