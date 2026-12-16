@@ -1,12 +1,13 @@
--- pcode.lua - GPS position as a Google Plus Code + QR code
+-- qr_gps.lua - GPS position as a Google Plus Code + QR code for Google Maps
 -- EdgeTX telemetry script for 128x64 B&W radios (RadioMaster Pocket, Zorro, TX12, ...)
 --
 -- Shows the model's last known GPS position as an 11-character Plus Code
--- (Open Location Code) and a scannable QR code linking to https://plus.codes/.
--- Scan it with a phone to open the spot on a map and find a lost model.
+-- (Open Location Code) and a scannable QR code linking to Google Maps:
+--   https://maps.google.com/?q=8FW4V75V%2B8QX
+-- Scan it with a phone to open the spot in Google Maps and find a lost model.
 --
--- Self-contained: includes a tiny QR encoder (version 2, 25x25, EC level M,
--- alphanumeric mode, automatic mask selection). Written for the restricted
+-- Self-contained: includes a tiny QR encoder (version 3, 29x29, EC level M,
+-- byte mode, automatic mask selection). Written for the restricted
 -- Lua of B&W EdgeTX radios: no `table` library, no string methods, and
 -- 32-bit numbers on EdgeTX 2.11+, so all math is integer-based.
 --
@@ -28,9 +29,10 @@ local my_gpsId
 local DEMO = false
 local DEMO_LAT, DEMO_LON = 48.858370, 2.294481 -- Eiffel Tower
 
--- Telemetry sensor name and QR link prefix (must stay UPPERCASE for QR)
+-- Telemetry sensor name and Google Maps link prefix.
+-- The QR uses byte mode, so lowercase and "?" / "=" are fine here.
 local SENSOR = "GPS"
-local URL = "HTTPS://PLUS.CODES/"
+local URL = "https://maps.google.com/?q="
 
 -- State --------------------------------------------------------------------
 
@@ -77,10 +79,15 @@ local function encode(lat, lon)
 	return code
 end
 
+-- Google Maps link: "+" must be URL-encoded as %2B, otherwise it means a space
+local function mapsLink(code)
+	return URL .. string.sub(code, 1, 8) .. "%2B" .. string.sub(code, 10)
+end
+
 -- QR code ------------------------------------------------------------------
 
-local ALNUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
-local N, DATA_CW, EC_CW = 25, 28, 16 -- version 2-M: 25x25, 28 data + 16 EC bytes
+local N, DATA_CW, EC_CW = 29, 44, 26 -- version 3-M: 29x29, 44 data + 26 EC bytes (1 block)
+local ALIGN = 22 -- center of the single alignment pattern (version 3)
 -- 15-bit format info for EC level M and masks 0..7
 local FORMATS = { [0] = 0x5412, 0x5125, 0x5E7C, 0x5B4B, 0x45F9, 0x40CE, 0x4F97, 0x4AA0 }
 -- The 8 standard data masks
@@ -261,7 +268,7 @@ local function penalty()
 	return p + k * 10
 end
 
--- Encode an alphanumeric string; returns 25 rows as 25-bit integers or nil
+-- Encode a string in byte mode; returns N rows as N-bit integers or nil
 local function makeQR(text)
 	local len = #text
 	-- 1. bit stream packed straight into bytes
@@ -278,27 +285,13 @@ local function makeQR(text)
 			nbits = nbits + 1
 		end
 	end
-	put(2, 4) -- mode: alphanumeric
-	put(len, 9) -- character count
-	local i = 1
-	while i <= len do
-		local a = string.find(ALNUM, string.sub(text, i, i), 1, true)
-		if not a then
-			return nil
-		end
-		if i < len then
-			local b = string.find(ALNUM, string.sub(text, i + 1, i + 1), 1, true)
-			if not b then
-				return nil
-			end
-			put((a - 1) * 45 + b - 1, 11)
-		else
-			put(a - 1, 6)
-		end
-		i = i + 2
+	if 12 + len * 8 > DATA_CW * 8 then
+		return nil -- text too long for version 3-M (max 42 bytes)
 	end
-	if nbits > DATA_CW * 8 then
-		return nil
+	put(4, 4) -- mode: byte
+	put(len, 8) -- character count (8 bits for versions 1-9)
+	for i = 1, len do
+		put(string.byte(text, i), 8)
 	end
 	put(0, math.min(4, DATA_CW * 8 - nbits)) -- terminator
 	if band(nbits, 7) ~= 0 then
@@ -356,12 +349,12 @@ local function makeQR(text)
 	finder(3, N - 4)
 	for dy = -2, 2 do
 		for dx = -2, 2 do
-			setF(18 + dx, 18 + dy, math.max(math.abs(dx), math.abs(dy)) ~= 1)
+			setF(ALIGN + dx, ALIGN + dy, math.max(math.abs(dx), math.abs(dy)) ~= 1)
 		end
 	end
 	drawFormat(0)
 
-	-- 4. data in the standard zigzag order
+	-- 4. data in the standard zigzag order (leftover remainder bits stay light)
 	local n, total = 0, #buf * 8
 	local right = N - 1
 	while right >= 1 do
@@ -455,15 +448,16 @@ local function run_func(event)
 	if pluscode ~= qrFor then
 		qr = nil
 		collectgarbage()
-		qr = makeQR(URL .. pluscode)
+		qr = makeQR(mapsLink(pluscode))
 		qrFor = pluscode
 		collectgarbage()
 	end
 
 	local tx = 2
 	if qr then
-		local s = math.max(1, idiv(LCD_H, N + 4)) -- module size incl. quiet zone
-		local x0 = 2 * s
+		-- 29 modules: 2 px each on a 64 px screen (58 px), small quiet zone
+		local s = math.max(1, idiv(LCD_H, N + 2))
+		local x0 = s
 		local y0 = idiv(LCD_H - N * s, 2)
 		for y = 0, N - 1 do
 			local row = qr[y]
@@ -473,10 +467,10 @@ local function run_func(event)
 				end
 			end
 		end
-		tx = x0 + N * s + 2 * s + 2
+		tx = x0 + N * s + s + 1
 	end
 
-	lcd.drawText(tx, 2, DEMO and "DEMO code" or "Plus Code", SMLSIZE)
+	lcd.drawText(tx, 2, DEMO and "DEMO code" or "Google Maps", SMLSIZE)
 	lcd.drawText(tx, 12, pluscode, SMLSIZE)
 	lcd.drawText(tx, 30, string.format("%.6f", latitude), SMLSIZE)
 	lcd.drawText(tx, 40, string.format("%.6f", longitude), SMLSIZE)
